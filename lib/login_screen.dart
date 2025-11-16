@@ -1,13 +1,11 @@
 // lib/login_screen.dart
-
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:http/http.dart' as http; // http_helper와 별개로 필요할 수 있음
 import 'dart:convert';
 
 import 'package:smart_extinguisher_app/screens/main_navigator.dart';
 import 'package:smart_extinguisher_app/screens/register_user_screen.dart';
-import 'package:smart_extinguisher_app/utils/http_helper.dart'; // ✅ 헬퍼 import
+import 'package:smart_extinguisher_app/utils/http_helper.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -25,15 +23,14 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_token', token);
-    print('✅ 토큰 저장 완료: $token');
   }
 
   void _navigateToMainScreen() {
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const MainNavigator()),
-      );
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const MainNavigator()),
+    );
   }
 
   Future<void> _handleLogin() async {
@@ -45,42 +42,37 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    setState(() { _isLoading = true; });
+    setState(() => _isLoading = true);
 
-    var data = {
-      'username': _email,
+    final data = {
+      'username': _email.trim().toLowerCase(),
       'password': _password,
     };
 
-    print('🚀 서버로 로그인 요청 시작: $baseUrl/login');
-
     try {
-      // ✅ httpPost 헬퍼 사용
-      final response = await httpPost('/login', data, context: context); 
-      
+      final response = await httpPost('/api/v1/login', data, context: context);
       if (!mounted) return;
-      var responseBody = jsonDecode(response.body);
 
-      if (response.statusCode == 200) {
-        String token = responseBody['accessToken'] as String;
+      final responseBody = jsonDecode(response.body);
+
+      // AWS Lambda Login Response:
+      // { "ok": true, "token": "xxxxx" }
+      if (response.statusCode == 200 && responseBody['ok'] == true) {
+        final token = responseBody['token'];
         await _saveToken(token);
         _navigateToMainScreen();
-
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('로그인 실패: ${responseBody['message'] ?? '알 수 없는 오류'}')),
+          SnackBar(content: Text('로그인 실패: ${responseBody['detail'] ?? "알 수 없는 오류"}')),
         );
       }
     } catch (e) {
-      print('❌ 로그인 처리 중 오류 발생: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('오류 발생: ${e.toString()}')),
       );
     } finally {
-      if (mounted) {
-        setState(() { _isLoading = false; });
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -94,68 +86,115 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('소화기 관리 로그인'),
-        centerTitle: true,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '사용자 아이디 (이메일)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.person),
-              ),
-              keyboardType: TextInputType.emailAddress,
-              onChanged: (value) {
-                _email = value;
-              },
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              decoration: InputDecoration(
-                labelText: '비밀번호',
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.lock),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _isPasswordObscured ? Icons.visibility_off : Icons.visibility,
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _isPasswordObscured = !_isPasswordObscured;
-                    });
-                  },
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 40, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Center(
+                child: Image.asset(
+                  'assets/images/fire_icon.png',
+                  height: 100,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
-              obscureText: _isPasswordObscured,
-              onChanged: (value) {
-                _password = value;
-              },
-            ),
-            const SizedBox(height: 30),
-            _isLoading
-                ? const CircularProgressIndicator()
-                : ElevatedButton(
-                    onPressed: _handleLogin,
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 50),
-                    ),
-                    child: const Text(
-                      '로그인',
-                      style: TextStyle(fontSize: 18),
-                    ),
+              const SizedBox(height: 20),
+              Text(
+                '로그인',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '소화기 관리를 위해 로그인해주세요.',
+                style: theme.textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 32),
+
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18.0),
+                  child: Column(
+                    children: [
+                      TextField(
+                        decoration: const InputDecoration(
+                          labelText: '이메일',
+                          prefixIcon: Icon(Icons.person_outline),
+                        ),
+                        keyboardType: TextInputType.emailAddress,
+                        onChanged: (v) => _email = v.trim(),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        decoration: InputDecoration(
+                          labelText: '비밀번호',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _isPasswordObscured
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              color: Colors.grey[600],
+                            ),
+                            onPressed: () => setState(
+                              () => _isPasswordObscured = !_isPasswordObscured,
+                            ),
+                          ),
+                        ),
+                        obscureText: _isPasswordObscured,
+                        onChanged: (v) => _password = v,
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () {},
+                          child: const Text('비밀번호 찾기'),
+                        ),
+                      ),
+                    ],
                   ),
-            const SizedBox(height: 15),
-            TextButton(
-              onPressed: _navigateToRegister,
-              child: const Text('계정이 없으신가요? 회원가입'),
-            ),
-          ],
+                ),
+              ),
+
+              const Spacer(),
+
+              _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ElevatedButton(
+                      onPressed: _handleLogin,
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 52),
+                        backgroundColor: primary,
+                        foregroundColor: Colors.white,
+                        elevation: 3,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text(
+                        '로그인',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: _navigateToRegister,
+                child: const Text('계정이 없으신가요? 회원가입'),
+              ),
+            ],
+          ),
         ),
       ),
     );

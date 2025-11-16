@@ -39,7 +39,7 @@ class _DetailScreenState extends State<DetailScreen> {
   void initState() {
     super.initState();
     if (widget.extinguisher.imagePath != null && widget.extinguisher.imagePath!.isNotEmpty) {
-      // ✅ http_helper.imageRootUrl 사용
+      // ✅ 수정: http_helper.imageRootUrl (공개 상수) 사용
       _displayImageUrl = '${http_helper.imageRootUrl}${widget.extinguisher.imagePath!}';
     }
   }
@@ -60,6 +60,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final extinguisherId = widget.extinguisher.id;
 
     try {
+      // ✅ http_helper의 httpPut 사용
       final response = await http_helper.httpPut('/extinguishers/$extinguisherId', body, context: context);
       if (!mounted) return;
 
@@ -96,6 +97,7 @@ class _DetailScreenState extends State<DetailScreen> {
       setState(() { _isLoading = true; });
 
       // 1. 서버에 이미지 업로드 (MultipartRequest 사용)
+      // ✅ 수정: http_helper.imageRootUrl (공개 상수) 사용
       var url = Uri.parse('${http_helper.imageRootUrl}/api/v1/extinguishers/upload/${widget.extinguisher.id}'); 
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token');
@@ -115,6 +117,7 @@ class _DetailScreenState extends State<DetailScreen> {
           final newImagePath = responseBody['imagePath'] as String?;
           setState(() {
             widget.extinguisher.imagePath = newImagePath;
+            // ✅ 수정: http_helper.imageRootUrl (공개 상수) 사용
             _displayImageUrl = newImagePath != null ? '${http_helper.imageRootUrl}$newImagePath' : null;
           });
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ 이미지가 변경되었습니다.')));

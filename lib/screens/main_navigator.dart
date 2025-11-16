@@ -1,9 +1,7 @@
 // lib/screens/main_navigator.dart
-
 import 'package:flutter/material.dart';
-import 'package:smart_extinguisher_app/screens/list.dart';
 import 'package:smart_extinguisher_app/screens/register.dart';
-
+import 'package:smart_extinguisher_app/screens/list.dart';
 
 class MainNavigator extends StatefulWidget {
   const MainNavigator({super.key});
@@ -13,47 +11,38 @@ class MainNavigator extends StatefulWidget {
 }
 
 class _MainNavigatorState extends State<MainNavigator> {
-  int _selectedIndex = 0; 
-  late List<Widget> _screens;
-
-  @override
-  void initState() {
-    super.initState();
-    _screens = [
-      const RegisterScreen(), // 탭 인덱스 0
-      const ListScreen(),     // 탭 인덱스 1
-    ];
-  }
-
-  void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
-  }
+  int _selectedIndex = 0;
 
   @override
   Widget build(BuildContext context) {
+    final screens = <Widget>[
+      const RegisterScreen(),               // 탭 0
+      const FireExtinguisherListScreen(),   // 탭 1
+    ];
+
     return Scaffold(
       body: IndexedStack(
         index: _selectedIndex,
-        children: _screens,
+        children: screens,
       ),
-      
       bottomNavigationBar: BottomNavigationBar(
-        items: const <BottomNavigationBarItem>[
+        currentIndex: _selectedIndex,
+        onTap: (index) => setState(() => _selectedIndex = index),
+        items: const [
           BottomNavigationBarItem(
-            icon: Icon(Icons.app_registration),
+            icon: Icon(Icons.app_registration_rounded),
             label: '소화기 등록',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.list_alt),
+            icon: Icon(Icons.list_alt_rounded),
             label: '소화기 목록',
           ),
         ],
-        currentIndex: _selectedIndex, 
-        selectedItemColor: Colors.red, 
+        selectedItemColor: Theme.of(context).colorScheme.primary,
         unselectedItemColor: Colors.grey,
-        onTap: _onItemTapped, 
+        backgroundColor: Colors.white,
+        elevation: 5,
+        type: BottomNavigationBarType.fixed,
       ),
     );
   }
